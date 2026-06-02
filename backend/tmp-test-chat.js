@@ -1,0 +1,1 @@
+const body = { message: Hello AI, title: Test chat }; fetch(http://localhost:5000/api/chat/send, { method: POST, headers: { Content-Type: application/json }, body: JSON.stringify(body) }).then(async res => { console.log(STATUS, res.status); console.log(await res.text()); }).catch(err => { console.error(ERROR, err.message); });
