@@ -19,7 +19,9 @@ const Register = () => {
       await handleRegister(form);
       navigate('/chat');
     } catch (err) {
-      setError(err.response?.data?.message || 'Unable to register. Please check your input.');
+      const apiError = err.response?.data;
+      const validationMessage = apiError?.errors?.map((item) => item.msg).join(', ');
+      setError(apiError?.message || validationMessage || 'Unable to register. Please check your input.');
     } finally {
       setSubmitting(false);
     }

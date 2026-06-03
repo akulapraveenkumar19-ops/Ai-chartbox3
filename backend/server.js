@@ -10,6 +10,16 @@ const apiLimiter = require('./middleware/rateLimiter');
 
 dotenv.config();
 
+if (!process.env.JWT_SECRET) {
+  if (process.env.NODE_ENV !== 'production') {
+    console.warn('WARNING: JWT_SECRET is not set. Using default development secret from backend/.env.example.');
+    process.env.JWT_SECRET = 'change_this_secret';
+  } else {
+    console.error('ERROR: JWT_SECRET must be configured in backend/.env when NODE_ENV=production.');
+    process.exit(1);
+  }
+}
+
 const authRoutes = require('./routes/auth');
 const userRoutes = require('./routes/user');
 const chatRoutes = require('./routes/chat');

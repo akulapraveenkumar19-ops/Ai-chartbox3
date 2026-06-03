@@ -19,7 +19,9 @@ const Login = () => {
       await handleLogin(form);
       navigate('/chat');
     } catch (err) {
-      setError(err.response?.data?.message || 'Unable to login, please try again.');
+      const apiError = err.response?.data;
+      const validationMessage = apiError?.errors?.map((item) => item.msg).join(', ');
+      setError(apiError?.message || validationMessage || 'Unable to login, please try again.');
     } finally {
       setSubmitting(false);
     }

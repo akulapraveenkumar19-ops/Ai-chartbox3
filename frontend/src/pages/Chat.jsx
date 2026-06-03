@@ -64,11 +64,15 @@ const Chat = () => {
     try {
       const { data } = await axiosClient.get(`/chat/${chat.id}`);
       let parsed = [];
-      try {
-        parsed = JSON.parse(data.chat.messages || '[]');
-      } catch (parseError) {
-        console.warn('Failed to parse saved chat messages:', parseError.message);
-        parsed = [];
+      if (typeof data.chat.messages === 'string') {
+        try {
+          parsed = JSON.parse(data.chat.messages || '[]');
+        } catch (parseError) {
+          console.warn('Failed to parse saved chat messages:', parseError.message);
+          parsed = [];
+        }
+      } else if (Array.isArray(data.chat.messages)) {
+        parsed = data.chat.messages;
       }
       setMessages(parsed);
     } catch (error) {

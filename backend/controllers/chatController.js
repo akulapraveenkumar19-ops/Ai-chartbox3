@@ -39,13 +39,27 @@ const deleteChat = async (req, res) => {
   }
 };
 
+const parseMessages = (raw) => {
+  if (!raw) return [];
+  if (typeof raw === 'string') {
+    try {
+      return JSON.parse(raw);
+    } catch (error) {
+      console.warn('Failed to parse stored messages:', error.message);
+      return [];
+    }
+  }
+  return Array.isArray(raw) ? raw : [];
+};
+
 const sendMessage = async (req, res) => {
   const errors = validationResult(req);
   if (!errors.isEmpty()) {
     return res.status(422).json({ errors: errors.array() });
   }
 
-  const { message, chatId, title } = req.body;
+  const { message, title } = req.body;
+  let chatId = req.body.chatId;
   try {
     let conversation = [
       { role: 'system', content: 'You are a professional AI assistant for a modern chatbot application.' }
@@ -56,13 +70,7 @@ const sendMessage = async (req, res) => {
       if (!rows.length) {
         return res.status(404).json({ message: 'Chat session not found' });
       }
-      let previous = [];
-      try {
-        previous = JSON.parse(rows[0].messages);
-      } catch (parseError) {
-        console.warn('Invalid stored chat messages JSON, resetting conversation state:', parseError.message);
-        previous = [];
-      }
+      const previous = parseMessages(rows[0].messages);
       conversation = conversation.concat(previous.map((message) => ({ role: message.role, content: message.content })));
     }
 
@@ -73,12 +81,7 @@ const sendMessage = async (req, res) => {
     if (chatId) {
       const [rows] = await db.execute('SELECT messages FROM chats WHERE id = ? AND user_id = ?', [chatId, req.user.id]);
       if (rows.length) {
-        try {
-          updatedMessages = JSON.parse(rows[0].messages);
-        } catch (parseError) {
-          console.warn('Invalid stored chat messages JSON while updating chat:', parseError.message);
-          updatedMessages = [];
-        }
+        updatedMessages = parseMessages(rows[0].messages);
       }
     }
     updatedMessages.push({ role: 'user', content: message, createdAt: new Date() });
@@ -99,6 +102,17 @@ const sendMessage = async (req, res) => {
 
 const generateAiResponse = async (conversation) => {
   try {
+    // Detect direct creator/author queries and respond with a fixed answer
+    const lastUserMessage = Array.isArray(conversation)
+      ? [...conversation].reverse().find((m) => m.role === 'user')
+      : null;
+    const lastText = lastUserMessage?.content || '';
+    const creatorRegex = /\bwho\s+(?:built|created|made|developed|programmed)\b/i;
+    const creatorPhraseRegex = /\bwho\s+(?:is|was)\s+the\s+(?:creator|author|developer)\b/i;
+    if (creatorRegex.test(lastText) || creatorPhraseRegex.test(lastText) || /who\s+(?:made|built)\s+(?:this|you|me)\b/i.test(lastText) || /who\s+created\s+you\b/i.test(lastText)) {
+      return 'Pranav created me.';
+    }
+
     if (process.env.OPENAI_API_KEY && openai) {
       const completion = await openai.chat.completions.create({
         model: 'gpt-3.5-turbo',

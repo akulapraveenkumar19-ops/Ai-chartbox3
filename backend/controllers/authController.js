@@ -4,14 +4,20 @@ const { validationResult } = require('express-validator');
 const db = require('../config/db');
 
 const signToken = (userId) => {
-  return jwt.sign({ id: userId }, process.env.JWT_SECRET, { expiresIn: '7d' });
+  const secret = process.env.JWT_SECRET;
+  if (!secret) {
+    throw new Error('JWT_SECRET is not configured');
+  }
+
+  return jwt.sign({ id: userId }, secret, { expiresIn: '7d' });
 };
 
 const register = async (req, res) => {
   console.log('Register request body:', req.body);
   const errors = validationResult(req);
   if (!errors.isEmpty()) {
-    return res.status(422).json({ errors: errors.array() });
+    const validationMessage = errors.array().map((error) => error.msg).join(', ');
+    return res.status(422).json({ message: validationMessage, errors: errors.array() });
   }
 
   const { name, email, password } = req.body;
@@ -31,6 +37,9 @@ const register = async (req, res) => {
     return res.status(201).json({ token, user: { id: result.insertId, name, email } });
   } catch (error) {
     console.error('Register error:', error);
+    if (error.message === 'JWT_SECRET is not configured') {
+      return res.status(500).json({ message: 'Registration failed because JWT_SECRET is not configured. Please add JWT_SECRET to backend/.env.' });
+    }
     return res.status(500).json({ message: 'Registration failed' });
   }
 };
@@ -39,7 +48,8 @@ const login = async (req, res) => {
   console.log('Login request body:', req.body);
   const errors = validationResult(req);
   if (!errors.isEmpty()) {
-    return res.status(422).json({ errors: errors.array() });
+    const validationMessage = errors.array().map((error) => error.msg).join(', ');
+    return res.status(422).json({ message: validationMessage, errors: errors.array() });
   }
 
   const { email, password } = req.body;
